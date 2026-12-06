@@ -1,0 +1,16 @@
+{
+  "name": "techstore-backend",
+  "version": "1.0.0",
+  "description": "Express.js mock backend for TechStore with categories, products, and stock management",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "ecommerce-project-root": "file:..",
+    "express": "^4.21.2"
+  }
+}

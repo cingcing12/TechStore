@@ -7,6 +7,8 @@ export default function ProductCard({
   onQuickView,
   isAdded
 }) {
+  const isOutOfStock = !product.inStock || (product.stockCount ?? 0) <= 0;
+
   return (
     <div className="group bg-white rounded-2xl border border-neutral-200/70 hover:border-neutral-300 shadow-2xs hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden">
       {/* Product Image Container */}
@@ -22,9 +24,18 @@ export default function ProductCard({
         />
 
         {/* Single Minimal Category Tag */}
-        <div className="absolute top-3 left-3 z-10">
+        <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
           <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/95 text-neutral-700 backdrop-blur-md shadow-2xs border border-neutral-200/50">
             {product.category}
+          </span>
+          <span
+            className={`px-2 py-1 rounded-lg text-[10px] font-semibold backdrop-blur-md shadow-2xs border ${
+              isOutOfStock
+                ? 'bg-rose-50/95 text-rose-700 border-rose-200/60'
+                : 'bg-emerald-50/95 text-emerald-700 border-emerald-200/60'
+            }`}
+          >
+            {isOutOfStock ? 'Out of Stock' : `${product.stockCount} in stock`}
           </span>
         </div>
 
@@ -81,13 +92,18 @@ export default function ProductCard({
 
           <button
             onClick={() => onAddToCart(product)}
-            className={`px-3 py-2 rounded-xl font-bold text-xs inline-flex items-center justify-center space-x-1.5 transition-all shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap ${
-              isAdded
-                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                : 'bg-neutral-900 text-white hover:bg-neutral-800'
+            disabled={isOutOfStock}
+            className={`px-3 py-2 rounded-xl font-bold text-xs inline-flex items-center justify-center space-x-1.5 transition-all shadow-2xs whitespace-nowrap ${
+              isOutOfStock
+                ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
+                : isAdded
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 cursor-pointer'
+                : 'bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95 cursor-pointer'
             }`}
           >
-            {isAdded ? (
+            {isOutOfStock ? (
+              <span>Out of Stock</span>
+            ) : isAdded ? (
               <>
                 <Check className="w-3.5 h-3.5" />
                 <span>Added</span>

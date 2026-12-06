@@ -6,27 +6,44 @@ import CheckoutPage from './components/CheckoutPage';
 import OrderConfirmationPage from './components/OrderConfirmationPage';
 import ProductQuickViewModal from './components/ProductQuickViewModal';
 import Toast from './components/Toast';
-import { INITIAL_PRODUCTS } from './data/products';
+import { fetchCategories, fetchProducts, createOrder } from './api/storeApi';
 import { triggerConfetti } from './utils/confetti';
 import { ShoppingBag, ArrowRight } from 'lucide-react';
 
 export default function App() {
-  const [products] = useState(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [backendError, setBackendError] = useState(null);
 
-  // Initial skeleton loading simulation (700ms)
-  useEffect(() => {
-    const timer = setTimeout(() => {
+  const loadStoreData = async () => {
+    setIsLoading(true);
+    setBackendError(null);
+    try {
+      const [categoriesData, productsData] = await Promise.all([
+        fetchCategories(),
+        fetchProducts()
+      ]);
+      setCategories(categoriesData);
+      setProducts(productsData);
+    } catch (err) {
+      setCategories([]);
+      setProducts([]);
+      const message = err.message || 'Could not connect to backend API';
+      setBackendError(message);
+      addToast(message, 'error');
+    } finally {
       setIsLoading(false);
-    }, 700);
-    return () => clearTimeout(timer);
+    }
+  };
+
+  // Fetch categories & products from Express backend
+  useEffect(() => {
+    loadStoreData();
   }, []);
 
-  // Cart state: start with Laptop ($650) and Mouse ($15) for immediate demonstration
-  const [cart, setCart] = useState(() => [
-    { ...INITIAL_PRODUCTS[0], quantity: 1 },
-    { ...INITIAL_PRODUCTS[1], quantity: 1 }
-  ]);
+  // Cart state
+  const [cart, setCart] = useState([]);
 
   // Views: 'products' | 'cart' | 'checkout' | 'confirmation'
   const [currentView, setCurrentView] = useState('products');
@@ -66,22 +83,37 @@ export default function App() {
 
   const handleAddToCart = (product, quantityToAdd = 1) => {
     const qty = Math.max(1, Number(quantityToAdd) || 1);
+    const liveProduct = products.find(p => p.id === product.id) || product;
+    const availableStock = liveProduct.stockCount ?? 0;
+
+    if (availableStock <= 0 || !liveProduct.inStock) {
+      addToast(`"${liveProduct.shortName || liveProduct.name}" is out of stock`, 'error');
+      return;
+    }
+
+    const existing = cart.find(item => item.id === product.id);
+    const currentInCart = existing ? existing.quantity : 0;
+
+    if (currentInCart + qty > availableStock) {
+      addToast(`Only ${availableStock} "${liveProduct.shortName || liveProduct.name}" available in stock`, 'error');
+      return;
+    }
 
     setCart(prev => {
-      const existing = prev.find(item => item.id === product.id);
-      if (existing) {
+      const existingItem = prev.find(item => item.id === product.id);
+      if (existingItem) {
         return prev.map(item =>
           item.id === product.id ? { ...item, quantity: item.quantity + qty } : item
         );
       } else {
-        return [...prev, { ...product, quantity: qty }];
+        return [...prev, { ...liveProduct, quantity: qty }];
       }
     });
 
     setRecentlyAddedId(product.id);
     setTimeout(() => setRecentlyAddedId(null), 1200);
 
-    const label = product.shortName || product.name;
+    const label = liveProduct.shortName || liveProduct.name;
     const msg = qty > 1 ? `Added ${qty} × "${label}" to cart` : `Added "${label}" to cart`;
     addToast(msg, 'success');
   };
@@ -89,6 +121,12 @@ export default function App() {
   const handleUpdateQty = (productId, newQty) => {
     // When qty = 1, can't decrease below 1 (use remove button/trash to delete)
     if (newQty < 1) return;
+
+    const liveProduct = products.find(p => p.id === productId);
+    if (liveProduct && newQty > liveProduct.stockCount) {
+      addToast(`Only ${liveProduct.stockCount} "${liveProduct.shortName || liveProduct.name}" in stock`, 'error');
+      return;
+    }
 
     setCart(prev =>
       prev.map(item =>
@@ -110,40 +148,34 @@ export default function App() {
     addToast('Cart cleared', 'info');
   };
 
-  const handlePlaceOrder = ({ customer, shippingMethod, paymentMethod, totals }) => {
+  const handlePlaceOrder = async ({ customer, shippingMethod, paymentMethod, totals }) => {
     setIsPlacingOrder(true);
 
-    setTimeout(() => {
-      const orderNumberStr = String(orderCounter).padStart(4, '0');
-      const orderId = `ORD-${orderNumberStr}`;
-      setOrderCounter(prev => prev + 1);
-
-      const placedOrder = {
-        orderId,
+    try {
+      const response = await createOrder({
+        items: cart.map(item => ({ id: item.id, quantity: item.quantity })),
         customer,
-        orderDate: new Date().toLocaleDateString('en-US', {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit'
-        }),
-        items: [...cart],
         shippingMethod,
         paymentMethod,
-        totals,
-        orderStatus: 'Pending'
-      };
+        totals
+      });
 
-      setCurrentOrder(placedOrder);
+      if (Array.isArray(response.products)) {
+        setProducts(response.products);
+      }
+
+      setCurrentOrder(response.order);
       setCart([]);
-      setIsPlacingOrder(false);
       setCurrentView('confirmation');
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
       triggerConfetti();
-      addToast(`Order placed successfully: ${orderId}`, 'success');
-    }, 800);
+      addToast(`Order placed successfully: ${response.order.orderId}`, 'success');
+    } catch (err) {
+      addToast(err.message || 'Failed to place order', 'error');
+    } finally {
+      setIsPlacingOrder(false);
+    }
   };
 
   return (
@@ -161,10 +193,13 @@ export default function App() {
         {currentView === 'products' && (
           <ProductList
             products={products}
+            categories={categories}
             onAddToCart={handleAddToCart}
             onQuickView={(p) => setQuickViewProduct(p)}
             recentlyAddedId={recentlyAddedId}
             isLoading={isLoading}
+            backendError={backendError}
+            onRetry={loadStoreData}
           />
         )}
 

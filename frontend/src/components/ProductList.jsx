@@ -3,15 +3,17 @@ import ProductCard from './ProductCard';
 import SkeletonCard from './SkeletonCard';
 import SkeletonSlider from './SkeletonSlider';
 import HeroSlider from './HeroSlider';
-import { CATEGORIES } from '../data/products';
 import { Search, ArrowUpDown, Truck, ShieldCheck, RefreshCw, Headphones, SlidersHorizontal } from 'lucide-react';
 
 export default function ProductList({
   products,
+  categories = [],
   onAddToCart,
   onQuickView,
   recentlyAddedId,
-  isLoading
+  isLoading,
+  backendError,
+  onRetry
 }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,7 +45,7 @@ export default function ProductList({
       {isLoading ? (
         <SkeletonSlider />
       ) : (
-        <HeroSlider onSelectProduct={handleSliderSelect} />
+        <HeroSlider products={products} onSelectProduct={handleSliderSelect} />
       )}
 
       {/* Trust & Guarantee Strip */}
@@ -92,7 +94,7 @@ export default function ProductList({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-neutral-200/80 shadow-2xs">
           {/* Categories Tab */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
-            {CATEGORIES.map(category => (
+            {categories.map(category => (
               <button
                 key={category.id}
                 onClick={() => setSelectedCategory(category.id)}
@@ -143,6 +145,21 @@ export default function ProductList({
             {[1, 2, 3, 4].map((n) => (
               <SkeletonCard key={n} />
             ))}
+          </div>
+        ) : backendError ? (
+          <div className="text-center py-16 bg-white rounded-3xl border border-rose-200 p-8">
+            <p className="text-rose-600 font-semibold text-sm">
+              Could not load products from backend
+            </p>
+            <p className="text-neutral-500 text-xs mt-1">{backendError}</p>
+            {onRetry && (
+              <button
+                onClick={onRetry}
+                className="mt-4 px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs font-bold hover:bg-neutral-800 transition-colors cursor-pointer"
+              >
+                Retry Connection
+              </button>
+            )}
           </div>
         ) : filteredProducts.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-3xl border border-neutral-200 p-8">

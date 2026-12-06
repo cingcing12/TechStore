@@ -142,8 +142,13 @@ export default function CartPage({
                     </span>
                     <button
                       onClick={() => onUpdateQty(item.id, item.quantity + 1)}
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer"
-                      title="Increase quantity"
+                      disabled={item.stockCount !== undefined && item.quantity >= item.stockCount}
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-neutral-500"
+                      title={
+                        item.stockCount !== undefined && item.quantity >= item.stockCount
+                          ? `Maximum stock reached (${item.stockCount})`
+                          : 'Increase quantity'
+                      }
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>

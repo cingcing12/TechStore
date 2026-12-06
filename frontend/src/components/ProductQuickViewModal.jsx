@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, ShoppingBag, Star, Check, ShieldCheck, Zap } from 'lucide-react';
 
 export default function ProductQuickViewModal({ product, isOpen, onClose, onAddToCart }) {
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
 
+  useEffect(() => {
+    setQuantity(1);
+  }, [product?.id]);
+
   if (!isOpen || !product) return null;
+
+  const availableStock = product.stockCount ?? 0;
+  const isOutOfStock = !product.inStock || availableStock <= 0;
 
   const handleAdd = () => {
     onAddToCart(product, quantity);
@@ -62,10 +69,21 @@ export default function ProductQuickViewModal({ product, isOpen, onClose, onAddT
                   )}
                 </div>
 
-                <div className="flex items-center space-x-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  <span className="text-xs font-bold text-neutral-800">{product.rating}</span>
-                  <span className="text-[11px] text-neutral-400">({product.reviewsCount})</span>
+                <div className="flex items-center space-x-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                      isOutOfStock
+                        ? 'bg-rose-50 text-rose-700'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {isOutOfStock ? 'Out of Stock' : `${availableStock} in stock`}
+                  </span>
+                  <div className="flex items-center space-x-1">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span className="text-xs font-bold text-neutral-800">{product.rating}</span>
+                    <span className="text-[11px] text-neutral-400">({product.reviewsCount})</span>
+                  </div>
                 </div>
               </div>
 
@@ -108,8 +126,9 @@ export default function ProductQuickViewModal({ product, isOpen, onClose, onAddT
                     {quantity}
                   </span>
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:bg-white hover:text-neutral-900 font-bold transition-colors cursor-pointer"
+                    onClick={() => setQuantity(Math.min(availableStock, quantity + 1))}
+                    disabled={isOutOfStock || quantity >= availableStock}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:bg-white hover:text-neutral-900 font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     +
                   </button>
@@ -117,14 +136,18 @@ export default function ProductQuickViewModal({ product, isOpen, onClose, onAddT
 
                 <button
                   onClick={handleAdd}
-                  disabled={justAdded}
-                  className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center space-x-2 transition-all shadow-xs active:scale-95 cursor-pointer ${
-                    justAdded
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-neutral-900 hover:bg-neutral-800 text-white'
+                  disabled={justAdded || isOutOfStock}
+                  className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center space-x-2 transition-all shadow-xs ${
+                    isOutOfStock
+                      ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
+                      : justAdded
+                      ? 'bg-emerald-600 text-white active:scale-95 cursor-pointer'
+                      : 'bg-neutral-900 hover:bg-neutral-800 text-white active:scale-95 cursor-pointer'
                   }`}
                 >
-                  {justAdded ? (
+                  {isOutOfStock ? (
+                    <span>Out of Stock</span>
+                  ) : justAdded ? (
                     <>
                       <Check className="w-3.5 h-3.5" />
                       <span>Added to Cart</span>

@@ -1,74 +1,46 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 
-const SLIDES = [
-  {
-    id: 1,
-    tag: 'Flagship Performance',
-    title: 'Ultrabook Pro 15.6"',
-    subtitle: 'Engineered for power users with 16GB DDR5 memory and 512GB NVMe SSD.',
-    price: '$650.00',
-    originalPrice: '$799.00',
-    productId: 'prod-1',
-    image: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=1200&q=80',
-    highlight: '11h Battery Life'
-  },
-  {
-    id: 2,
-    tag: 'Ultra-Sharp Visuals',
-    title: '4K IPS Display 27"',
-    subtitle: 'Frameless 3840×2160 IPS panel with 99% sRGB color calibration.',
-    price: '$120.00',
-    originalPrice: '$169.00',
-    productId: 'prod-4',
-    image: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=1200&q=80',
-    highlight: 'AMD FreeSync'
-  },
-  {
-    id: 3,
-    tag: 'Tactile Precision',
-    title: 'RGB Mechanical Keyboard',
-    subtitle: 'Compact tactile switches, per-key RGB backlighting, and USB Type-C.',
-    price: '$25.00',
-    originalPrice: '$40.00',
-    productId: 'prod-3',
-    image: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=1200&q=80',
-    highlight: 'Clicky Tactile'
-  },
-  {
-    id: 4,
-    tag: 'Ergonomic Workflow',
-    title: 'Dual Wireless Mouse',
-    subtitle: 'Whisper-quiet switches, 2.4GHz + Bluetooth, and 1600 DPI precision.',
-    price: '$15.00',
-    originalPrice: '$25.00',
-    productId: 'prod-2',
-    image: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=1200&q=80',
-    highlight: 'Silent Clicks'
-  }
-];
-
-export default function HeroSlider({ onSelectProduct }) {
+export default function HeroSlider({ products = [], onSelectProduct }) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
+  const slides = products.map((p) => ({
+    id: p.id,
+    title: p.name,
+    subtitle: p.description,
+    price: `$${Number(p.price).toFixed(2)}`,
+    originalPrice: p.originalPrice ? `$${Number(p.originalPrice).toFixed(2)}` : null,
+    productId: p.id,
+    image: p.image,
+    highlight: p.inStock && p.stockCount > 0 ? `${p.stockCount} in stock` : 'Out of Stock'
+  }));
+
   useEffect(() => {
-    if (isPaused) return;
+    if (currentSlide >= slides.length && slides.length > 0) {
+      setCurrentSlide(0);
+    }
+  }, [slides.length, currentSlide]);
+
+  useEffect(() => {
+    if (isPaused || slides.length <= 1) return;
     const interval = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
+      setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 5000);
     return () => clearInterval(interval);
-  }, [isPaused]);
+  }, [isPaused, slides.length]);
+
+  if (slides.length === 0) return null;
 
   const nextSlide = () => {
-    setCurrentSlide((prev) => (prev + 1) % SLIDES.length);
+    setCurrentSlide((prev) => (prev + 1) % slides.length);
   };
 
   const prevSlide = () => {
-    setCurrentSlide((prev) => (prev - 1 + SLIDES.length) % SLIDES.length);
+    setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
   };
 
-  const slide = SLIDES[currentSlide];
+  const slide = slides[currentSlide] || slides[0];
 
   return (
     <div
@@ -78,7 +50,7 @@ export default function HeroSlider({ onSelectProduct }) {
     >
       {/* Background Image Container with Crossfade */}
       <div className="relative h-[340px] sm:h-[400px] lg:h-[440px] w-full overflow-hidden">
-        {SLIDES.map((s, index) => (
+        {slides.map((s, index) => (
           <div
             key={s.id}
             className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
@@ -113,9 +85,11 @@ export default function HeroSlider({ onSelectProduct }) {
               <span className="text-2xl sm:text-3xl font-black text-white">
                 {slide.price}
               </span>
-              <span className="text-xs sm:text-sm text-neutral-400 line-through">
-                {slide.originalPrice}
-              </span>
+              {slide.originalPrice && (
+                <span className="text-xs sm:text-sm text-neutral-400 line-through">
+                  {slide.originalPrice}
+                </span>
+              )}
             </div>
 
             <button
@@ -152,7 +126,7 @@ export default function HeroSlider({ onSelectProduct }) {
 
       {/* Slide Indicators / Dots */}
       <div className="absolute bottom-4 right-6 z-30 flex items-center space-x-2">
-        {SLIDES.map((_, idx) => (
+        {slides.map((_, idx) => (
           <button
             key={idx}
             onClick={() => setCurrentSlide(idx)}
